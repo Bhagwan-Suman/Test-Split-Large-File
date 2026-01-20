@@ -1,0 +1,698 @@
+---
+global:
+
+  # MODIFIED by Prashant Kumar - 23 FEB 2023.
+  # This values.yaml file is an example
+  # Enter your Kubernetes provider.For HCC & Kubernetes use 'k8s' , openshift use 'openshift' , 'aks' for azure & 'gke' for GCP.
+
+  provider: "k8s"
+  optum: true
+
+  # Prashant Kumar 2021-08-27 : To differentiate b/w HCC & OSFI k8s for nginx ingress.
+  hcc: true
+
+  # ADDED By Sridhar
+  # Provide Heapdump Path Here for GC logs and Heapdumps persistance ELSE LEAVE BLANK.
+  # Use the custom volumes/mounts section for having PVC for mounting the path mentioned in heapDumpPath so that dumps can persists.
+  heapDumpPath: 
+  
+  # ADDED by Varun Singla - 17 Aug 2023
+  #### GCP RELATED VARIABLES##############################
+  #### Filestore and Fileshare details for GCP #########
+
+  gkepv:
+    filesharename: ""
+    filestorename: ""
+    fileshareip: ""
+    storagesize: ""
+    mountvalue: "/files"
+    location: ""
+
+  # ADDED by Prashant Kumar - 23 FEB 2023
+  #### AZURE RELATED VARIABLES##############################
+  #### Volume and Mounts for FILE and LOG storage in AZURE #########
+    
+  storagefilesharename: ""
+  mountvalue: "/files"
+  storagelogsharename: ""
+  logmountvalue: "/pega/logs"
+  # Provide the application Insight connection string here if in use else leave empty.
+  appinsights: ""
+  
+  ######################################### NETWORK POLICY SECTION #########################
+  ##IMPORTANT - USE THE BELOW NETWORK POLICY CODE TO ENABLE EGRESS/INGRESS PORT ON TOP DEFAULTS.
+  ##Supported added for creating custom network policy and add ports.
+  
+  nw_policy:
+    egress:
+      - port: 16599
+        protocol: TCP
+    ingress:
+      - port: 16599
+        protocol: TCP
+
+  ## Added by Dylan Okun - March 25 2025
+  ## Important - USE TO UPDATE USER FOR ALL INIT AND SIDECAR CONTAINERS (Elastic, DTSaaS, Filebeat, Additional_Jars, etc.)
+  ## Comment out to use default user 1000 for ALL INIT AND SIDECAR CONTAINERS
+  securityContext:
+    runAsUser: 1000
+
+  # ADDED by Prashant Kumar - 23 FEB 2023
+  ## Support added to download additional jars at runtime.Defualt is false.
+  additional_jars: false
+  jars:
+    jar1:
+      name: ""
+      url: ""
+      
+ 
+  # ADDED by Prashant Kumar - 23 FEB 2023
+  # Provide busybox image here. Mandatory !!!!!!
+  busyboximage: "edgeinternal1uhg.optum.com:443/optum-pega-docker-runtime-vir/pega-busybox-cg-latest:2025-12-30"
+
+  ## DIAGNOSTIC USERNAME & PASSWORD SECRET #########
+  # Pkuma314 - Use below variabes to enable Pega diagnostic credential to download logs from Pega Web application using Portal. Deafult value is false.
+  # Create secret as per OPCS Microsite help page documentation for secrets handling.
+  # Refer https://opcs.optum.com/docs/Pega-Tomcat/secret_handling/
+
+  pega_diagnostic_user: true
+  pega_diagnostic_user_secret: "opcs-test-pegadiagnostic-secret"
+
+  
+  ############  CUSTOM CERTIFICATE SECTION ##########
+  # Add custom certificates to be mounted to container
+  # to support custom certificates as plain text (less secure), pass them directly using the certificates parameter;
+  # to support multiple custom certificates as external secrets, specify each of your external secrets
+  # as an array of comma-separated strings using the certificatesSecrets parameter.
+   
+  certificatesSecrets: []
+  certificates: 
+    
+  ############### FILEBEAT ###############
+  filebeat:
+    enabled: true
+    # dokun - 2.8.0 charts allows for access logs to splunk, must match true/false from Logstash section
+    accessLogs: false
+  # Please refer PegaIAC documentation for which image to use ( for non-prod and prod ).
+    image: "edgeinternal1uhg.optum.com:443/glb-docker-elastic-rem/beats/filebeat-wolfi:8.18.1"
+
+    # logstashservice: "<logstash-service-name>.<hcc-namespace>.svc.cluster.local:5044"
+    # example: logstashservice: "pega-logstash-service.app-poc.svc.cluster.local:5044"
+    logstashservice: "pega-logstash-test.opcs-test.svc.cluster.local:5044"
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 64m
+        memory: 400Mi
+
+    livenessProbe:
+      failureThreshold: 5
+      initialDelaySeconds: 120
+      periodSeconds: 10
+      timeoutSeconds: 10
+    readinessProbe:
+      failureThreshold: 5
+      initialDelaySeconds: 120
+      periodSeconds: 10
+      timeoutSeconds: 10
+  
+  ######### DISASTER RECOVERY SET-UP VARIABLES ##########
+  ## These values are only to be used when you have set-up the disaster recivory setup.
+  ## Deafult value of 'dr_mode' variable is "false". It is to be made true only for application who has created DR set-up in HCC Clsuter.
+  
+  dr_mode: "true"
+  
+  # Failober_ltm will be the  LTM URL on which application needs to move in case of disaster recovery. Example -  xyz-ctc.optum.com & xyx-elr.optum.com
+  
+  
+  ######### EXTERNAL STREAM/KAFKA SECTION ##########
+
+  # Prashant Kumar 2021-12-07 : Added for using external stream.
+  # This is a prerequisite task before using HCC k8s, application teams needs to on-board Kafka ClaaS.Application teams will be provided with security JKS files and user-name and password for connecting Kafka cluster.
+  # Please follow the Documentation on for on-boarding for more details.After completion of that enable 'class_stream' option as 'true'.
+  # Security JKS ( keystore and trustore ) should be converted into config map whose values then should be provided below. Refer the commands for creating configmap in ClaaS Kafka on-boarding document.
+  # Also by default this values file will not contain any standalone Stream Pod Tier section because it is assumed that teams have on-boarded the ClaaS Kafka before using HCC. In any case you need to use local Stream Pod , please get in touch with OGS-PEGA / PegaIAC Teams.
+
+  claas_stream: true
+  keystore_cnfgmap: "kafka-keystore"
+  truststore_cnfgmap: "kafka-truststore"
+
+  ######## DTSAAS MONITORING SECTION ################
+
+  # Prashant Kumar 2021-09-20 : DTSaas variables.
+  # If application is using DTSAAS monitoring then enable dtsaas variable as 'true' while default is 'false'. Please get in touch with DTSAAS team for token and url ( Non-Prod and Prod ).
+  # Dylan Okun; dtsaas_pass_token will now be an external secret on the namespace. Docs: https://opcs.optum.com/docs/Pega-Tomcat/secret_handling#3-dtsaas-token
+  
+  dtsaas: false
+  dt_pass_token: ""
+  dt_oneagent_options: "flavor=default&include=java"
+  dt_api_url: ""
+  
+  ######### ELASTICAPM #########
+  # This variable is for enabling and disabling elastic APM monitoring. Deafult is 'false'.
+  elasticapm: true
+
+  # Make the value of 'elastic_apm_active' as 'true' when using Elastic APM.
+  elastic_apm_active: "false"
+  elastic_apm_verify_server_cert: false
+
+  # APM URL to be used and Service Name will be obtained after Elastic APM onboarding Process.
+  elastic_apm_server_urls: "https://eapm-nonprod.uhc.com"
+  elastic_apm_service_name: "uhg-bpm-centre-of-excellence"
+  elastic_apm_global_labels: "com.uhg.appid=uhgwm110-006265"
+  elasticapm_jar_url: "https://centraluhg.jfrog.io/artifactory/glb-maven-central-rem-cache/co/elastic/apm/elastic-apm-agent/1.55.0/elastic-apm-agent-1.55.0.jar"
+
+  # Provide enviornment name to be monitored , example dev,stage,test & prod.
+  elastic_apm_environment: "opcs-test"
+  elastic_apm_log_level: "WARN"
+  elastic_apm_application_packages: "com.optum"
+  elastic_apm_log_files: "/var/logs"
+  es_agent: "-javaagent:/opt/elastic/apm/elastic-apm-agent.jar"
+  
+  ######### SETTINGS RELATED TO CUSTOM ARTIFACTORY #########
+  customArtifactory:
+    # If you use a secured custom artifactory to manager your JDBC driver,
+    # provide the authentication details below by filling in the appropriate authentication section,
+    # either basic or apiKey.
+    
+    # IMPORTANT - READ CAREFULLY - CUSTOM ARTIFACTORY SECRET HADNLING
+    authentication:
+      # Provide the basic authentication credentials or the API key authentication details to satisfy your custom artifactory authentication mechanism.
+      # NOTE : IF YOU ARE USING 2.6.0 VERSION OF CHART THAN USE "EXTERNAL SECRET NAME" TO PASS SECRET CREATED FOR CUSTOM ARTIFACTORY BELOW. 
+      # LEAVE THE BASIC USERNAME & PASSWORD BLANK WHEN USING EXTERNAL SECRET NAME 
+      # Refer - https://opcs.optum.com/docs/Pega-Tomcat/secret_handling/
+      basic:
+        username: ""
+        password: ""
+      apiKey:
+        headerName: ""
+        value: ""
+      # To avoid exposing basic.username,basic.password,apiKey.headerName,apiKey.value parameters, configure the
+      # basic.username,basic.password,apiKey.headerName,apiKey.value parameters ( as per your use case ) in External Secrets Manager, and enter the external secret for the credentials
+      # make sure the keys in the secret should be CUSTOM_ARTIFACTORY_USERNAME , CUSTOM_ARTIFACTORY_PASSWORD , CUSTOM_ARTIFACTORY_APIKEY_HEADER , CUSTOM_ARTIFACTORY_APIKEY
+      external_secret_name: "artifactory-secret"
+      
+    # Leave customArtifactory.enableSSLVerification enabled to ensure secure access to your custom artifactory;
+    # when customArtifactory.enableSSLVerification is false, SSL verification is skipped and establishes an insecure connection.
+    enableSSLVerification: false
+    # Provide a required domain certificate for your custom artifactory; if none is required, leave this field blank.
+    certificate:
+
+  ########### PEGA DEPLOYMENT SECTION ##############
+
+  deployment:
+    # The name specified will be used to prefix all of the Pega pods (replacing "pega" with something like "app1-dev").
+    name: "pega"
+
+  # Deploy Pega nodes
+  actions:
+    execute: "deploy"
+
+  # Provide JDBC connection information to the Pega relational database
+  #   If you are installing or upgrading on IBM DB2, update the udb.conf file in the /charts/pega/charts/installer/config/udb directory with any additional connection properties.
+  jdbc:
+    #   url	Valid values are:
+    #
+    #   Oracle              jdbc:oracle:thin:@//localhost:1521/dbName
+    #   SQL Server          jdbc:sqlserver://localhost:1433;databaseName=dbName;selectMethod=cursor;sendStringParametersAsUnicode=false
+    #   PostgreSQL          jdbc:postgresql://localhost:5432/dbName
+    url: "jdbc:postgresql://rn000118787.uhc.com:5432/opcstest"
+
+
+    #   driverClass 	-- jdbc class.  Valid values are:
+    #
+    #   Oracle              oracle.jdbc.OracleDriver
+    #   SQL Server          com.microsoft.sqlserver.jdbc.SQLServerDriver
+    #   PostgreSQL          org.postgresql.Driver
+    driverClass: "org.postgresql.Driver"
+    #   pega.database.typeValid values are: mssql, oracledate, udb, db2zos, postgres
+    dbType: "postgres"
+    #   For databases that use multiple JDBC driver files (such as DB2), specify comma separated values for 'driverUri'
+
+    # This is example driver URI for postgres, you need use as per your database and compatible version. If you do not want to download from open internet then upload the driver in jfrog repo and use it's url.
+
+    driverUri: "https://edgeinternal1uhg.optum.com:443/artifactory/glb-maven-central-rem-cache/org/postgresql/postgresql/42.7.7/postgresql-42.7.7.jar"
+
+    # IMPORTANT- PLEASE DO NOT USE CLEAR TEXT PASSWORD FOR DATABASE.
+    # pkuma314 : Use external secret name for providing JDBC credentials and leave username and password variable blank when using 2.6.0 chart.
+    # Refer - https://opcs.optum.com/docs/Pega-Tomcat/secret_handling/
+    username: ""
+    password: ""
+
+    external_secret_name: "opcs-test-db-secret"
+    # CUSTOM CONNECTION PROPERTIES
+    # Add a list of ; delimited connections properties. The list must end with ;
+    # For example: connectionProperties=user=usr;password=pwd;
+    connectionProperties: "testOnBorrow='true' testOnConnect='true' testOnReturn='true' testWhileIdle='true' \
+             validationQuery='select 1' defaultTransactionIsolation='READ_COMMITTED' \
+             maxAge='3600000' removeAbandoned='true' removeAbandonedTimeout='60' logAbandoned='true'"
+    rulesSchema: "pega_rules_opcstest"
+    dataSchema: "pega_data_opcstest"
+    customerDataSchema: ""
+
+  # If using a custom Docker registry, supply the credentials here to pull Docker images.
+  docker:
+    imagePullSecretNames: [artifactory-jfrog]
+    registry:
+      url: "YOUR_DOCKER_REGISTRY"
+      username: "YOUR_DOCKER_REGISTRY_USERNAME"
+      password: "YOUR_DOCKER_REGISTRY_PASSWORD"
+      # Docker image information for the Pega docker image, containing the application server.
+
+
+    pega:
+    # Please always try to use latest available images as best practice.
+
+      image: "edgeinternal1uhg.optum.com:443/optum-pega-docker-runtime-vir/pega-tomcat-cg-24.2.1:2025-12-30"
+      imagePullPolicy: "Always"
+
+  # Specify the Pega tiers to deploy
+  tier:
+    - name: "web"
+      nodeType: "WebUser"
+
+      # Pega requestor specific properties
+      requestor:
+        # Inactivity time after which requestor is passivated
+        passivationTimeSec: 900
+
+      service:
+        port: 80
+        targetPort: 8080
+        
+        
+        
+      # PLEASE USE BELOW CUSTOM INGRESS ANNOTATION INCASE OF NEED. THESE WILL OVERRIDE THE DEFAULT ONES. UNCOMMENT THESE ANNOTATIONS FOR USE ---- Pkuma314-9-june-2022
+
+        
+      ingress:
+        # VERY IMPORTANT
+        # This is a prerequisite task, application teams needs to create a DNS record as per HCC requirement for web tier.Follow the PegaIAC documentation OR below link for the same.
+        #"https://k8s.optum.com/documentation/service-external/external-dns/"
+        # USE ANNOTAIONS BELOW FOR AZURE & GCP
+        
+        #annotations:
+          # AZURE SPECIFIC - PLEASE USE BELOW TWO 
+          #appgw.ingress.kubernetes.io/request-timeout: "300"
+          #appgw.ingress.kubernetes.io/appgw-ssl-certificate: "<CERT-COMMON-NAME>"
+
+          # GCP SPECIFIC - PLEASE USE BELOW TWO -  Pkuma314 16-AUG-2023
+          #kubernetes.io/ingress.class:  gce
+          #networking.gke.io/v1beta1.FrontendConfig:  lb-http-to-https
+          
+          # HCC SPECIFIC
+          #cert-manager.io/cluster-issuer: "optum-app"
+          #cert-manager.io/common-name: "<dns-alias-domian>"
+          #nginx.ingress.kubernetes.io/affinity: cookie
+          #nginx.ingress.kubernetes.io/affinity-mode: persistent
+          #nginx.ingress.kubernetes.io/proxy-body-size: 300m
+          #nginx.ingress.kubernetes.io/proxy-buffer-size: 80k
+          #nginx.ingress.kubernetes.io/proxy-connect-timeout: '600'
+          #nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+          #nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+          #nginx.ingress.kubernetes.io/rewrite-target: /
+          #nginx.ingress.kubernetes.io/session-cookie-name: UNIQUE-PEGA-COOKIE-NAME
+          #nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+          #nginx.ingress.kubernetes.io/load-balance: least_time
+
+        domain: "opcs-test.optum.com"
+        failover_ltm: "opcs-test-elr.optum.com"
+        tls:
+          # Enable TLS encryption
+          enabled: true
+
+          # Provide a secret name in below format. eg: emt-dev-ingress
+          secretName: opcs-test-ingress
+          # secretName: opcs-test-new-ingress
+          #useManagedCertificate: false
+
+          # BELOW SSL ANNOTIONS ARE REQUIRED FOR GCP - Pkuma314 16-AUG-2023
+          #ssl_annotation:
+             #ingress.gcp.kubernetes.io/pre-shared-cert: <name-of-ingress-certificate>
+             #kubernetes.io/ingress.global-static-ip-name: "<gcp-static-ip-name>"
+             
+
+      replicas: 1
+      # pkuma314 2021-09-05 : Added timezone to avoid clock sync issues.
+      # These are Java options , if application is required to pass any custom JAVA OPTS it can done from here.
+      # Example: Application teams using Elastic APM needs to provide the java_opts which should be passed here.
+      # How to pass the Elastic APM java_opts ,refer PegaIAC documentation OR contact OGS-PEGA team.
+
+      javaOpts: "-Duser.timezone=America/Chicago -Dlog4j2.formatMsgNoLookups=true -javaagent:/opt/elastic/apm/elastic-apm-agent.jar"
+
+      deploymentStrategy:
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+        type: RollingUpdate
+      startupProbe:
+        initialDelaySeconds: 300
+        timeoutSeconds: 40
+        periodSeconds: 60
+        successThreshold: 1
+        failureThreshold: 20
+      livenessProbe:
+        port: 8080
+        initialDelaySeconds: 300
+        timeoutSeconds: 40
+        periodSeconds: 60
+        successThreshold: 1
+        failureThreshold: 20
+      readinessProbe:
+        initialDelaySeconds: 300
+        timeoutSeconds: 40
+        periodSeconds: 60
+        successThreshold: 1
+        failureThreshold: 20
+
+      # Optionally overridde default resource specifications
+      cpuRequest: 1
+      memRequest: "4Gi"
+      cpuLimit: 2
+      memLimit: "8Gi"
+      initialHeap: "2048m"
+      maxHeap: "8192m"
+      
+# Prashant Kumar : 28-OCT-2022 - Enabling the AUTO SACLING OPTION and giving the contols to app teams to define min & max replicas. Default is false.
+      hpa:
+        enabled: false
+        enableCpuTarget: false
+        enableMemoryTarget: true
+        targetAverageMemoryUtilization: 90
+        minReplicas: 1
+        maxReplicas: 1
+
+      ## Added by Dylan Okun - March 25 2025
+      ## Important - USE TO UPDATE USER IN TOMCAT CONTAINER (MUST BE DONE IN ALL TIERS)
+      ## Default is 1000. Need 9001 if using Pega Golden images
+      securityContext:
+        runAsUser: 9001
+        fsGroup: 9001
+        
+
+      # VERY IMPORTANT --- PLEASE PAY ATTENTION ON THIS SECTION
+
+      # pkuma314 2021-09-05 : Custom tag allows you to override the default context.xml , prcofig.xml & server.xml files with your own settings.
+      # The entire xml file needs to passed through using custom tag and can be used in rest of the tiers with *copy tag as shown below.
+      # From new helm chart 2.5.0 we can connect External ClaaS Kakfa through pega provided values variables and we do not need to pass custom prconfig.xml file anymore.
+      # For KAFKA specific values Please refer the ClaaS Kafka on-boarding documentation by PegaIAC team.
+      # the ampersand (&) syntax below allows re-using this section w/o re-typing it by using `<<: *copy` in rest of the tiers.
+
+      custom: &copy
+      
+      # SECTION FOR CUSTOM PVC
+      # Use the below custom volumes/mounts for having PVC for inbound & outbound files functions. Else comment them out.
+        #volumes:
+        #- name: pega-custom-pvc
+          #persistentVolumeClaim:
+            #claimName: pega-files
+        #volumeMounts:
+        #- name: pega-custom-pvc
+          #mountPath: "/ebiz/files"
+          
+        # SECTION FOR CUSTOM CONFIG FILES.  
+        #contextXML: |-
+        #serverXML: |-
+        # IMPORTANT : USE OF HAZELCAST V5 IS NEEDED FOR PEGA 8.8 & ABOVE IN CLIENT_SERVER MODE. SEE HZ SECTION BELOW FOR MORE INFO.
+        #####         USE OF HAZELCAST V4 IS NEEDED FOR PEGA 8.6 to 8.7.x IN CLIENT_SERVER MODE. SEE HZ SECTION BELOW FOR MORE INFO.
+        ## Refer - https://opcs.optum.com/docs/Pega-Hazelcast/configure-hazelcast   & https://opcs.optum.com/docs/images_and_charts    for HZ chart and image matrix.
+        prconfig: |-
+          <?xml version="1.0" encoding="UTF-8"?>
+          <pegarules>
+            <env name="initialization/settingsource" value="merged" />
+            <env name="database/databases/PegaRULES/dataSource" value="java:comp/env/jdbc/PegaRULES"/>
+            <env name="database/databases/PegaDATA/dataSource" value="java:comp/env/jdbc/PegaRULES"/>
+            <env name="security/urlaccesslog" value="NORMAL" />
+            <env name="security/urlaccessmode" value="WARN" />
+            <env name="services/stream/pyTopicPartitionsCount" value="2"/>
+            <env name="dsm/services/stream/pyDisableTruncation" value="true"/>
+            <env name="cluster/hazelcast/v5/enabled" value="true" type="java.lang.String"/>
+          </pegarules>
+    - name: "batch"
+      # Create a background tier for batch processing.  This tier uses
+      # a collection of background node types and will not be exposed to
+      # the load balancer.
+      # nodeType: "BackgroundProcessing"
+      nodeType: "BackgroundProcessing,Search"
+
+      replicas: 1
+      javaOpts: "-Duser.timezone=America/Chicago -javaagent:/opt/elastic/apm/elastic-apm-agent.jar"
+      deploymentStrategy:
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+        type: RollingUpdate
+      startupProbe:
+        initialDelaySeconds: 300
+        timeoutSeconds: 20
+        periodSeconds: 60
+        successThreshold: 1
+        failureThreshold: 20
+      livenessProbe:
+        port: 8081
+        initialDelaySeconds: 300
+        timeoutSeconds: 20
+        periodSeconds: 60
+        successThreshold: 1
+        failureThreshold: 20
+      readinessProbe:
+        initialDelaySeconds: 300
+        timeoutSeconds: 20
+        periodSeconds: 60
+        successThreshold: 1
+        failureThreshold: 20
+
+      # Optionally overridde default resource specifications
+      cpuRequest: 1
+      memRequest: "4Gi"
+      cpuLimit: 2
+      memLimit: "10Gi"
+      initialHeap: "9216m"
+      maxHeap: "9216m"
+      
+# Prashant Kumar : 28-OCT-2022 - Enabling the AUTO SACLING OPTION and giving the contols to app teams to define min & max replicas.Default is false.
+      hpa:
+        enabled: false
+        enableCpuTarget: false
+        enableMemoryTarget: true
+        targetAverageMemoryUtilization: 90
+        minReplicas: 1
+        maxReplicas: 1
+
+      ## Added by Dylan Okun - March 25 2025
+      ## Important - USE TO UPDATE USER IN TOMCAT CONTAINER (MUST BE DONE IN ALL TIERS)
+      ## Default is 1000. Need 9001 if using Pega Golden images
+      securityContext:
+        runAsUser: 9001
+        fsGroup: 9001
+
+    # Since we used custom prconfig file, hence same configuration file is conpies to this tier using *copy tag as expained above. You need to do this for rest of the tiers ( realtime or any other tier your application is using)
+
+      custom:
+        <<: *copy
+# External services
+
+# Cassandra automatic deployment settings.
+cassandra:
+  enabled: false
+  persistence:
+    enabled: true
+  resources:
+    requests:
+      memory: "4Gi"
+      cpu: 2
+    limits:
+      memory: "8Gi"
+      cpu: 4
+
+# DDS (external Cassandra) connection settings.
+# These settings should only be modified if you are using a custom Cassandra deployment.
+dds:
+  externalNodes: ""
+  port: "9042"
+  username: "dnode_ext"
+  password: "dnode_ext"
+  clientEncryption: false
+  trustStore: ""
+  trustStorePassword: ""
+  keyStore: ""
+  keyStorePassword: ""
+
+# VERY IMPORTANT --- PLEASE PAY ATTENTION ON THIS SECTION.
+# Elastic search deployment settings.
+# Currently there are two ways to use SEARCH functionality one with External VM and other one is SRS.
+# If using SRS , application teams needs to complete SRS ClaaS on-boarding first and run the SRS service in your namespace before using it here.
+
+pegasearch:
+
+  # Enable this option if you are using Pega SRS with Cluster as a service for Search. Default is true.
+  externalSearchService: true
+  # Depending on what option you are using for SEARCH i.e external VM or SRS provide the exposed service URL in externlURL variable.
+  # For External VM:
+  # externalURL: "http(s)://example.uhc.com:port/"
+  # For Pega SRS with CLaaS ElasticSearch:
+  # externalURL: "http://<srs-deployment-name>.<hcc-namespace>.svc.cluster.local/"
+  # example: externalURL: "http://app-poc-srs.app-poc.svc.cluster.local/"
+  externalURL: "http://opcs-test-srs.opcs-test.svc.cluster.local/"
+  # This image tag is only valid for external VM , for SRS there is different image which application teams needs to use in SRS chart which using SRS.
+  # Leave image blank when deploying using SRS.
+  image: ""
+  memLimit: "3Gi"
+  replicas: 1
+#############Installer Section ######################################
+installer:
+  image: "docker.repo1.uhc.com/optum-pega-dev/pega-installer-24.2:2025-03-06"
+  # Set the initial administrator@pega.com password for your installation.  This will need to be changed at first login.
+  # The adminPassword value cannot start with "@".
+  # adminPassword: ""
+  # first login will force change on new install
+  #adminPassword: "install"
+  javaOpts: "-Duser.timezone=America/Chicago -Dlog4j2.formatMsgNoLookups=true -javaagent:/opt/elastic/apm/elastic-apm-agent.jar"
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: false
+    capabilities:
+      drop:
+      - KILL
+      - MKNOD
+      - SYS_CHROOT
+    privileged: false
+    readOnlyRootFilesystem: false
+    runAsUser: 9001
+  custom_jvm_args: "-Xmx8g"
+  resources:
+    requests:
+      memory: "16Gi"
+      cpu: "4"
+    limits:
+      memory: "15Gi"
+      cpu: "4"
+  readinessProbe:
+    tcpSocket:
+      port: 8080
+    initialDelaySeconds: 2000
+    periodSeconds: 1280
+  livenessProbe:
+    tcpSocket:
+      port: 8080
+    initialDelaySeconds: 2000
+    periodSeconds: 1280
+  waitForJobCompletion: "false"
+  threads:
+    # Maximum Idle Thread.Default is 5
+    maxIdle: 5
+    # Maximum Wait Thread.Default is -1
+    maxWait: -1
+    # Maximum Active Thread.Default is 10
+    maxActive: 10
+
+# Upgrade specific properties
+  upgrade:
+    # Type of upgrade
+    # Valid upgradeType values are 'in-place' , 'zero-downtime' , 'custom' , 'out-of-place-rules' , 'out-of-place-data' .
+    upgradeType: "in-place"
+
+    # Specify a name for a target rules schema that the upgrade process creates for patches and upgrades.
+    targetRulesSchema: ""
+    # Specify a name for a target data schema that the upgrade process creates for patches and upgrades.
+    # For postgres databases that you are upgrading from Pega Infinity version 8.4.0 and later
+    # And for Oracle databases that you are upgrading from Pega Infinity version 8.4.3 and later.
+    targetDataSchema: ""
+############# HAZELCAST SECTION #####################################
+
+# IMPORTANT - PLEASE FILL CAREFULLY
+# Hazelcast settings (applicable from Pega 8.6)
+# To externalize the Hazelcast use this section. This will deploy Hazelcast service on separate pods.
+# Refer PegaIAC documentation for How to use external Hazelcast for image information.
+hazelcast:
+  ####### OLDER HAZELCAST v4 SETTINGS FOR 8.6 through 8.7.x  ###
+  # Hazelcast docker image for platform version 8.6 through 8.7.x
+  # PLEASE REFER WHAT HAZELCAST IMAGE TO USE WITH PEGA VERSION 8.6 through 8.7.x at https://opcs.optum.com/docs/images_and_charts
+  image: ""
+  
+  # Setting below to true will deploy Pega Platform using a client-server Hazelcast model for version 8.6 through 8.7.x.
+  # make this 'false' if you are using Pega 8.8 & above WITH NEW HZ clusteringServiceImage.
+  enabled: false
+  #### OLDER HZ SETTING ENDED ###
+  
+  ### NEW HAZELCAST v5 SETTINGS FOR 8.8 and later ###
+  # Hazelcast docker image for platform version 8.8 and later
+  # PLEASE REFER WHAT HAZELCAST IMAGE TO USE WITH PEGA VERSION 8.8.x at https://opcs.optum.com/docs/images_and_charts
+  clusteringServiceImage: "edgeinternal1uhg.optum.com:443/optum-pega-docker-runtime-vir/pega-hazelcast-1.4.1:2025-12-30"
+
+
+  # Setting below to true will deploy Pega Platform using a client-server Hazelcast model for version 8.8 and later.
+  clusteringServiceEnabled: true
+  ### NEW HAZELCAST v5 SETTING END ####
+  
+  # Setting related to Hazelcast migration. ( LEAVE THEM IF YOU ARE NOT USING THEM).
+  migration:
+    # Set to `true` to initiate the migration job.
+    initiateMigration: false
+    # Reference the `platform/clustering-service-kubectl` Docker image to create the migration job.
+    migrationJobImage: ""
+    # Set to `true` when migrating from embedded Hazelcast.
+    embeddedToCSMigration: false
+    # Set to `true` to prevent Pega pod restart while decommissioning older version of externalized Hazelcast pods.
+    skipRestart: false
+
+  # No. of initial members to join
+  replicas: 3
+  
+  # To avoid exposing username,password parameters, configure the
+  # username,password parameters in External Secrets Manager, and enter the external secret for the credentials
+  # NOTE : Leave username & password blan when using external secret for hazelcast in 2.6.0 chart.
+  # Refer - https://opcs.optum.com/docs/Pega-Tomcat/secret_handling/
+  external_secret_name: "pega-hazelcast-secret"
+  
+  # UserName to be used in client-server Hazelcast model for authentication
+  username: ""
+  # Password to be used in client-server Hazelcast model for authentication
+  password: ""
+  # pkuma314: Readiness/livliness probes addition for 2.6.1
+  readinessProbe:
+    initialDelaySeconds: 40
+    periodSeconds: 15
+  livenessProbe: 
+    initialDelaySeconds: 40
+    periodSeconds: 15
+ 
+
+# Stream (externalized Kafka service) settings for Pega steam enhancemnts.
+stream:
+  # Disabled by default, when enabled, your deployment no longer uses the "Stream" node type.
+  enabled: true
+  # Provide externalized Kafka service broker urls.
+  bootstrapServer: "optum-pega-dev-kafka-0-client.optum-pega-dev.svc.prod1-us-central1.gke.kaas-prod-us.gcp.extscloud.com:16599, optum-pega-dev-kafka-1-client.optum-pega-dev.svc.prod1-us-central1.gke.kaas-prod-us.gcp.extscloud.com:16599, optum-pega-dev-kafka-2-client.optum-pega-dev.svc.prod1-us-central1.gke.kaas-prod-us.gcp.extscloud.com:16599"
+  # Provide Security Protocol used to communicate with kafka brokers. Supported values are: PLAINTEXT, SSL, SASL_PLAINTEXT, SASL_SSL.
+  securityProtocol: ssl
+  # If required, provide trustStore certificate file name
+  # When using a trustStore certificate, you must also include a Kubernetes secret name, that contains the trustStore certificate,
+  # in the global.certificatesSecrets parameter.
+  # Pega deployments only support trustStores using the Java Key Store (.jks) format.
+  trustStore: "truststore.jks"
+  # NOTE- Leave password blank when using external secret.
+  trustStorePassword: ""
+  # If required, provide keyStore certificate file name
+  # When using a keyStore certificate, you must also include a Kubernetes secret name, that contains the keyStore certificate,
+  # in the global.certificatesSecrets parameter.
+  # Pega deployments only support keyStores using the Java Key Store (.jks) format.
+  keyStore: "keystore.jks"
+  # NOTE- Leave password blank when using external secret.
+  keyStorePassword: ""
+  # If required, provide jaasConfig value in plain text.
+  jaasConfig: "org.apache.kafka.common.security.plain.PlainLoginModule required;"
+  # If required, provide a SASL mechanism**. Supported values are: PLAIN, SCRAM-SHA-256, SCRAM-SHA-512.
+  saslMechanism: PLAIN
+  # By default, topics originating from Pega Platform have the pega- prefix,
+  # so that it is easy to distinguish them from topics created by other applications.
+  # Pega supports customizing the name pattern for your Externalized Kafka configuration for each deployment.
+  streamNamePattern: "uhgrg-ad717edf-ab36-43d5-adf7-7fb32b2dabaf-ns_optum-pega-dev.opcs-test-{stream.name}"
+  # Your replicationFactor value cannot be more than the number of Kafka brokers and 3.
+  replicationFactor: "3"
+  # To avoid exposing trustStorePassword, keyStorePassword, and jaasConfig parameters, leave the values empty and
+  # configure them using external secret. refer - https://opcs.optum.com/docs/Pega-Tomcat/secret_handling/
+  # Enter the external secret name below.
+  external_secret_name: "opcs-test-kafka-secret"
